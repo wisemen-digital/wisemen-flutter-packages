@@ -1,3 +1,31 @@
+## 2.2.0
+
+* Forked `easy_infinite_pagination` into the library, so the paged lists no longer depend on it
+* Paged lists fetch the next page when a list has no more items than `invisibleItemsThreshold`, and no longer fetch while a fetch is still in flight
+
+`BiDirectionalPagedList`
+* `forwardEmptyState` and `backwardEmptyState` are now shown when a direction has no items (they were ignored before)
+* A failed first page now shows `errorBuilder` with a working retry instead of the empty state. Added `firstPageErrorBuilder` to show something else for a failed first page
+* No longer flashes the empty state before the first fetch has finished
+* Each direction now rebuilds on its own when its controller, loading or error state changes, instead of the whole list rebuilding when either direction starts or stops loading
+* `padding` is no longer applied twice at the seam between the backward and forward items
+* Shimmer placeholders in the backward direction now fade in from the loaded items outward, and there is no separator after the last placeholder any more
+* Added `anchor` and `scrollCacheExtent`, passed to the underlying `CustomScrollView`
+* Removed `shrinkWrap`: it never worked, since Flutter asserts that a `CustomScrollView` with a center sliver does not shrink wrap
+
+`InfiniteScrollController`
+* `refresh()` now keeps the cursor it fetched (it was thrown away, so the next fetch loaded the first page again), and stores and logs errors like `onFetchData()` instead of throwing them
+* Added `reset({initialData})`, which goes back to the first page without fetching and discards the result of a fetch that is still in flight
+* Added `hasCompletedFirstFetch`
+* Calls to `onFetchData()` while a fetch is in flight now share that fetch
+* Exceptions that are not a `PagedError` are now stored as an `UnknownPagedError` (new), so the list shows its error state instead of silently stopping
+* `isLoading` and `error` are now `final` and disposed in `dispose()`
+
+Breaking:
+* `BiDirectionalPagedList.shrinkWrap` is removed. Passing it only ever triggered Flutter's assert, so no working code used it.
+* `InfiniteScrollController.refresh()` no longer throws when the fetch fails: read `error` instead.
+* `InfiniteScrollController.isLoading` and `error` are `final`, so they can no longer be replaced.
+
 ## 2.1.8
 
 * Updated majors of transitive dependencies (cached network image wasm issue fixes)
