@@ -3,7 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../../wisewidgetslibrary.dart';
-import '../pagination/pagination.dart';
+import 'paged_sliver_list.dart';
 
 /// [SliverPagedList] that displays items using an items list and [InfiniteScrollController]
 class SliverPagedList<T> extends StatelessWidget {
@@ -64,37 +64,30 @@ class SliverPagedList<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder(
       valueListenable: controller.isLoading,
-      builder: (context, isLoading, child) => SliverInfiniteListView.separated(
-        separatorBuilder:
-            separatorBuilder ?? (_, __) => const SizedBox.shrink(),
-        enableShrinkWrapForFirstPageIndicators: true,
-        delegate: PaginationDelegate(
-          isLoading: isLoading,
-          hasError: controller.error.value != null,
-          hasReachedMax: controller.value.isLastPage,
-          itemCount: items.length,
-          itemBuilder: (context, index) =>
-              itemBuilder(context, items[index], index),
-          onFetchData: controller.onFetchData,
-          firstPageErrorBuilder: (context, onRetry) =>
-              Center(child: emptyState),
-          firstPageLoadingBuilder: (context) => shimmerItem == null
-              ? _circularLoadingIndicator(context)
-              : _shimmerLoadingIndicator(context),
-          loadMoreLoadingBuilder: (context) => !isLoading
-              ? gapHM
-              : shimmerItem == null
-              ? _circularLoadingIndicator(context)
-              : _shimmerLoadingIndicator(context),
-          firstPageNoItemsBuilder: (context) => Center(child: emptyState),
-          loadMoreErrorBuilder: (context, onRetry) =>
-              Center(child: errorBuilder(context, onRetry)),
-          loadMoreNoMoreItemsBuilder: (context) => gapHM,
-          invisibleItemsThreshold: 5,
-        ),
+      builder: (context, isLoading, child) => PagedSliverList(
+        isLoading: isLoading,
+        hasError: controller.error.value != null,
+        hasReachedMax: controller.value.isLastPage,
+        itemCount: items.length,
+        itemBuilder: (context, index) =>
+            itemBuilder(context, items[index], index),
+        separatorBuilder: separatorBuilder,
+        onFetchData: controller.onFetchData,
+        firstPageErrorBuilder: (context, onRetry) => Center(child: emptyState),
+        firstPageLoadingBuilder: _loadingIndicator,
+        loadMoreLoadingBuilder: _loadingIndicator,
+        loadMoreIdleBuilder: (context) => gapHM,
+        loadMoreNoMoreItemsBuilder: (context) => gapHM,
+        firstPageNoItemsBuilder: (context) => Center(child: emptyState),
+        loadMoreErrorBuilder: (context, onRetry) =>
+            Center(child: errorBuilder(context, onRetry)),
       ),
     );
   }
+
+  Widget _loadingIndicator(BuildContext context) => shimmerItem == null
+      ? _circularLoadingIndicator(context)
+      : _shimmerLoadingIndicator(context);
 
   Widget _circularLoadingIndicator(BuildContext context) {
     return Center(

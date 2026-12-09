@@ -1,9 +1,15 @@
 ## 2.2.0
 
-* Forked `easy_infinite_pagination` into the library, so the paged lists no longer depend on it
-* Paged lists fetch the next page when a list has no more items than `invisibleItemsThreshold`, and no longer fetch while a fetch is still in flight
+* Removed the `easy_infinite_pagination` dependency: the paged lists build their own slivers
+* Paged lists fetch the next page when a list has no more items than `invisibleItemsThreshold`, and keep fetching after each page while the list is still that short
+* Fetches are no longer debounced by 150 ms. `InfiniteScrollController` shares a fetch that is still in flight instead
+* `PagedList` and `SliverPagedList` no longer build a separator between the last item and the loader
+
+Added `BiDirectionalScrollController`: one controller for a list that pages in two directions from an anchor. Implement `fetchBackwardPage()` and `fetchForwardPage()`; each direction's cursor, loading and error state is under `backward` and `forward`, and `refresh()` and `reset()` act on both
 
 `BiDirectionalPagedList`
+* Takes one `items` list in display order and a `BiDirectionalScrollController`. The first item matching `anchorWhere` is placed at the seam; the items before it are shown above it
+* `separatorBuilder` now also builds the separator between the anchor and the item before it, and no longer builds one at the outer ends of the list
 * `forwardEmptyState` and `backwardEmptyState` are now shown when a direction has no items (they were ignored before)
 * A failed first page now shows `errorBuilder` with a working retry instead of the empty state. Added `firstPageErrorBuilder` to show something else for a failed first page
 * No longer flashes the empty state before the first fetch has finished
@@ -22,6 +28,7 @@
 * `isLoading` and `error` are now `final` and disposed in `dispose()`
 
 Breaking:
+* `BiDirectionalPagedList` takes `items`, `anchorWhere` and `controller` instead of `backwardItems`, `forwardItems`, `backwardController` and `forwardController`. The index passed to `itemBuilder` and `separatorBuilder` is now the position in `items`.
 * `BiDirectionalPagedList.shrinkWrap` is removed. Passing it only ever triggered Flutter's assert, so no working code used it.
 * `InfiniteScrollController.refresh()` no longer throws when the fetch fails: read `error` instead.
 * `InfiniteScrollController.isLoading` and `error` are `final`, so they can no longer be replaced.

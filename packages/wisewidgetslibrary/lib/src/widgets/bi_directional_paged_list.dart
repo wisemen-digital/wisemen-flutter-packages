@@ -4,27 +4,26 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../../wisewidgetslibrary.dart';
-import '../pagination/pagination.dart';
+import 'paged_sliver_list.dart';
 
 /// [BiDirectionalPagedList] that displays items growing both backward and
-/// forward from an anchor point, each direction driven by its own
-/// [InfiniteScrollController].
+/// forward from an anchor item, paged by a [BiDirectionalScrollController].
 ///
 /// Useful for lists that open on a starting point and can page further in
 /// either direction, e.g. a calendar list that opens on today and lets the
 /// user scroll up into the past or down into the future.
 ///
-/// The forward items start at scroll offset 0, so
-/// `scrollController.jumpTo(0)` brings the anchor back to the position set by
-/// [anchor]. The backward items live at negative scroll offsets.
+/// [items] is one list in display order. The first item matching
+/// [anchorWhere] is the anchor: it starts at scroll offset 0, so
+/// `scrollController.jumpTo(0)` brings it back to the position set by
+/// [anchor]. The items before it live at negative scroll offsets.
 class BiDirectionalPagedList<T> extends StatefulWidget {
   /// [BiDirectionalPagedList] constructor
   const BiDirectionalPagedList({
-    required this.backwardItems,
-    required this.forwardItems,
+    required this.items,
+    required this.anchorWhere,
     required this.itemBuilder,
-    required this.backwardController,
-    required this.forwardController,
+    required this.controller,
     required this.errorBuilder,
     this.emptyState,
     this.forwardEmptyState,
@@ -47,31 +46,40 @@ class BiDirectionalPagedList<T> extends StatefulWidget {
     this.scrollCacheExtent,
   });
 
-  /// Items before the anchor, ordered nearest-to-anchor first
-  /// (e.g. yesterday, the day before, ...)
-  final List<T> backwardItems;
+  /// All items, in display order (e.g. oldest day first). Pages fetched
+  /// backward are prepended, pages fetched forward are appended.
+  final List<T> items;
 
-  /// Items from the anchor onward, ordered nearest-to-anchor first
-  /// (e.g. today, tomorrow, ...)
-  final List<T> forwardItems;
+  /// Finds the anchor: the first item in [items] for which this returns true.
+  ///
+  /// The anchor and every item after it are shown from the seam onward; the
+  /// items before it are shown above the seam. When no item matches, all
+  /// items are shown above the seam.
+  ///
+  /// Since only the first match counts, [items] has to be sorted so that
+  /// every item after the anchor matches too, e.g.
+  /// `(day) => !day.isBefore(today)` for days sorted oldest first.
+  ///
+  /// To move the anchor, pass a new predicate and call
+  /// [BiDirectionalScrollController.reset].
+  final bool Function(T item) anchorWhere;
 
   /// A builder function that builds an item widget at the given index.
   ///
-  /// The index is relative to the direction the item belongs to: index 0 is
-  /// the item nearest to the anchor in both [backwardItems] and
-  /// [forwardItems].
+  /// The index is the item's position in [items].
   final Widget Function(BuildContext context, T item, int index) itemBuilder;
 
-  /// A builder function that builds a separator widget between items
+  /// A builder function that builds a separator widget between two items.
+  /// No separator is built at the outer ends of the list.
+  ///
+  /// The index is the position in [items] of the item above (or before) the
+  /// separator. The separator between the anchor and the item before it sits
+  /// above the seam, so the anchor stays at scroll offset 0.
   final Widget Function(BuildContext, int)? separatorBuilder;
 
-  /// [InfiniteScrollController] that manages pagination and loading state
-  /// for the backward (before the anchor) direction
-  final InfiniteScrollController<dynamic> backwardController;
-
-  /// [InfiniteScrollController] that manages pagination and loading state
-  /// for the forward (from the anchor onward) direction
-  final InfiniteScrollController<dynamic> forwardController;
+  /// [BiDirectionalScrollController] that manages pagination and loading
+  /// state for both directions
+  final BiDirectionalScrollController<dynamic> controller;
 
   /// Empty state widget to display when a direction has no items.
   /// Reused for both the backward and forward direction.
@@ -157,6 +165,15 @@ class _BiDirectionalPagedListState<T> extends State<BiDirectionalPagedList<T>> {
 
   @override
   Widget build(BuildContext context) {
+    final items = widget.items;
+    final firstMatch = items.indexWhere(widget.anchorWhere);
+    final anchorIndex = firstMatch == -1 ? items.length : firstMatch;
+    final separatorBuilder = widget.separatorBuilder;
+    final hasSeamSeparator =
+        separatorBuilder != null &&
+        anchorIndex > 0 &&
+        anchorIndex < items.length;
+
     final padding = widget.padding.resolve(Directionality.maybeOf(context));
     final axisDirection = getAxisDirectionFromAxisReverseAndDirectionality(
       context,
@@ -178,24 +195,52 @@ class _BiDirectionalPagedListState<T> extends State<BiDirectionalPagedList<T>> {
             flipAxisDirection(axisDirection),
           ),
           sliver: _buildSliver(
-            items: widget.backwardItems,
-            controller: widget.backwardController,
+            // Grows away from the seam: index 0 is the item right before the
+            // anchor.
+            itemCount: anchorIndex,
+            itemIndex: (index) => anchorIndex - 1 - index,
+            controller: widget.controller.backward,
             isBackward: true,
             emptyState: widget.backwardEmptyState ?? widget.emptyState,
           ),
         ),
+        // The sliver right before the center one is laid out against the
+        // seam, so this separator ends where the anchor starts.
+        if (hasSeamSeparator)
+          SliverPadding(
+            padding: _crossAxisPadding(padding),
+            sliver: SliverToBoxAdapter(
+              child: separatorBuilder(context, anchorIndex - 1),
+            ),
+          ),
         SliverPadding(
           key: _centerKey,
           padding: padding,
           sliver: _buildSliver(
-            items: widget.forwardItems,
-            controller: widget.forwardController,
+            itemCount: items.length - anchorIndex,
+            itemIndex: (index) => anchorIndex + index,
+            controller: widget.controller.forward,
             isBackward: false,
             emptyState: widget.forwardEmptyState ?? widget.emptyState,
           ),
         ),
       ],
     );
+  }
+
+  /// Keeps only the padding across the scroll axis, for the separator at
+  /// the seam: the main axis padding belongs to the ends of the list.
+  EdgeInsets _crossAxisPadding(EdgeInsets padding) {
+    return switch (widget.scrollDirection) {
+      Axis.vertical => EdgeInsets.only(
+        left: padding.left,
+        right: padding.right,
+      ),
+      Axis.horizontal => EdgeInsets.only(
+        top: padding.top,
+        bottom: padding.bottom,
+      ),
+    };
   }
 
   /// Removes the padding on the leading edge of a sliver that grows in
@@ -213,8 +258,11 @@ class _BiDirectionalPagedListState<T> extends State<BiDirectionalPagedList<T>> {
     };
   }
 
+  /// Builds one direction. [itemIndex] maps an index within the sliver to a
+  /// position in [BiDirectionalPagedList.items].
   Widget _buildSliver({
-    required List<T> items,
+    required int itemCount,
+    required int Function(int index) itemIndex,
     required InfiniteScrollController<dynamic> controller,
     required bool isBackward,
     required Widget? emptyState,
@@ -233,40 +281,50 @@ class _BiDirectionalPagedListState<T> extends State<BiDirectionalPagedList<T>> {
         // Show the first page loading state instead of flashing the empty
         // state before the first fetch has started or finished.
         final isAwaitingFirstFetch =
-            items.isEmpty &&
+            itemCount == 0 &&
             !hasError &&
             !controller.hasCompletedFirstFetch.value;
 
-        return SliverInfiniteListView.separated(
-          enableShrinkWrapForFirstPageIndicators: true,
-          separatorBuilder:
-              widget.separatorBuilder ?? (_, __) => const SizedBox.shrink(),
-          delegate: PaginationDelegate(
-            isLoading: isLoading || isAwaitingFirstFetch,
-            itemCount: items.length,
-            hasError: hasError,
-            hasReachedMax: controller.value.isLastPage,
-            itemBuilder: (context, index) =>
-                widget.itemBuilder(context, items[index], index),
-            onFetchData: controller.onFetchData,
-            firstPageErrorBuilder: (context, onRetry) => Center(
-              child: (widget.firstPageErrorBuilder ?? widget.errorBuilder)(
-                context,
-                onRetry,
-              ),
+        final separatorBuilder = widget.separatorBuilder;
+
+        return PagedSliverList(
+          isLoading: isLoading || isAwaitingFirstFetch,
+          itemCount: itemCount,
+          hasError: hasError,
+          hasReachedMax: controller.value.isLastPage,
+          itemBuilder: (context, index) {
+            final position = itemIndex(index);
+            return widget.itemBuilder(
+              context,
+              widget.items[position],
+              position,
+            );
+          },
+          // The separator after sliver index i sits between i and i + 1. In
+          // the backward direction i + 1 is the item above, so the separator
+          // follows the item at itemIndex(i + 1).
+          separatorBuilder: separatorBuilder == null
+              ? null
+              : (context, index) => separatorBuilder(
+                  context,
+                  isBackward ? itemIndex(index + 1) : itemIndex(index),
+                ),
+          onFetchData: controller.onFetchData,
+          firstPageErrorBuilder: (context, onRetry) => Center(
+            child: (widget.firstPageErrorBuilder ?? widget.errorBuilder)(
+              context,
+              onRetry,
             ),
-            firstPageLoadingBuilder: (context) =>
-                _loadingIndicator(context, isBackward: isBackward),
-            loadMoreLoadingBuilder: (context) => isLoading
-                ? _loadingIndicator(context, isBackward: isBackward)
-                : const SizedBox.shrink(),
-            firstPageNoItemsBuilder: (context) =>
-                Center(child: emptyState ?? const SizedBox.shrink()),
-            loadMoreErrorBuilder: (context, onRetry) =>
-                Center(child: widget.errorBuilder(context, onRetry)),
-            loadMoreNoMoreItemsBuilder: (context) => const SizedBox.shrink(),
-            invisibleItemsThreshold: widget.invisibleItemsThreshold,
           ),
+          firstPageLoadingBuilder: (context) =>
+              _loadingIndicator(context, isBackward: isBackward),
+          loadMoreLoadingBuilder: (context) =>
+              _loadingIndicator(context, isBackward: isBackward),
+          firstPageNoItemsBuilder: (context) =>
+              Center(child: emptyState ?? const SizedBox.shrink()),
+          loadMoreErrorBuilder: (context, onRetry) =>
+              Center(child: widget.errorBuilder(context, onRetry)),
+          invisibleItemsThreshold: widget.invisibleItemsThreshold,
         );
       },
     );
