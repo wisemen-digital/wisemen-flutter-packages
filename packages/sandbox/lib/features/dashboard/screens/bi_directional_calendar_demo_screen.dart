@@ -30,6 +30,13 @@ class _BiDirectionalCalendarDemoScreenState extends State<BiDirectionalCalendarD
     onItemsFetched: (days) => setState(() => _forwardDays.addAll(days)),
   );
 
+  @override
+  void dispose() {
+    _backwardController.dispose();
+    _forwardController.dispose();
+    super.dispose();
+  }
+
   void _armSimulatedError(_DaysController controller, String label) {
     controller.simulateErrorOnce = true;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -64,7 +71,8 @@ class _BiDirectionalCalendarDemoScreenState extends State<BiDirectionalCalendarD
           forwardController: _forwardController,
           itemBuilder: (context, date, index) => _DayTile(date: date),
           separatorBuilder: (context, index) => const Divider(height: 1),
-          emptyState: const Center(child: Text('No more days')),
+          backwardEmptyState: const Center(child: Text('No days in the past')),
+          forwardEmptyState: const Center(child: Text('No days in the future')),
           errorBuilder: (context, onRetry) => Center(
             child: TextButton(
               onPressed: onRetry,
