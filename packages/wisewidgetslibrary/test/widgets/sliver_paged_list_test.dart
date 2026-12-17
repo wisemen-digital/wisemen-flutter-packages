@@ -129,7 +129,8 @@ void main() {
         items: [1, 2],
       ),
     );
-    expect(find.byType(Divider), findsNWidgets(2));
+    // Only between the two items, not before the footer.
+    expect(find.byType(Divider), findsOneWidget);
   });
 
   testWidgets('shows nothing when no more items', (tester) async {
