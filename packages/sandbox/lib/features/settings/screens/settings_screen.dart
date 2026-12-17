@@ -45,6 +45,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> with VisibleAwa
             color: context.backgroundColors.brandPrimary,
             foregroundColor: context.foregroundColors.brandPrimary,
           ),
+          const Expanded(child: SignatureDemo()),
         ],
       ),
     );
