@@ -1,11 +1,16 @@
+## 3.1.0
+
+- Added `AdaptiveBottomSheetRoute`, an `auto_route` route that opens its page as a Cupertino sheet on iOS and as a modal bottom sheet on other platforms. Apps that have their own copy should remove it and import this one, since importing both makes the name ambiguous
+- Updated the router skill to use `AdaptiveBottomSheetRoute` from `wisecore`
+- Fixed `LoadingStreamProvider` showing an empty state during the first fetch: until the first `refresh()` finishes, a `null` or empty emission no longer notifies listeners, so the UI stays on loading
+- Deprecated `whenStream`; use Riverpod's `when` instead, since `LoadingStreamProvider` now handles the initial loading state itself
+- Removed `LoadingStreamProvider.initialLoading`, which is no longer needed
+- Fixed missing cancel button in `confirmAction` and missing second button in two-button custom dialogs on Android
+
 ## 3.0.0
 
 - **Breaking:** Uses the decoupled `material_ui` package instead of `package:flutter/material.dart`. `TimeOfDayExtension`, `int.timeOfDay` and `DateTime.onlyTime` now work with the `material_ui` `TimeOfDay`, and the snackbar helper looks up the `material_ui` `ScaffoldMessenger`. Apps should migrate their own imports as well (add the packages, then run `dart fix --apply`): `package:flutter/material.dart` and `material_ui` are separate copies, so a theme or `ScaffoldMessenger` provided by one is not found by widgets built with the other
 - Requires Flutter 3.47 or later, the minimum `material_ui` supports
-
-## 2.2.14
-
-- Fixed missing cancel button in `confirmAction` and missing second button in two-button custom dialogs on Android
 
 ## 2.2.13
 
