@@ -1,3 +1,8 @@
+## 3.0.0
+
+* **Breaking:** Uses the decoupled `material_ui` and `cupertino_ui` packages instead of `package:flutter/material.dart` and `package:flutter/cupertino.dart`. Parameters and return values of Material and Cupertino types (`ThemeData`, `ButtonStyle`, `TimeOfDay`, ...) are now the `material_ui` and `cupertino_ui` types. Apps should migrate their own imports as well (add the packages, then run `dart fix --apply`): `package:flutter/material.dart` and `material_ui` (and the Cupertino pair) are separate copies, so a theme or `ScaffoldMessenger` provided by one is not found by widgets built with the other
+* Requires Flutter 3.47 or later, the minimum `material_ui` and `cupertino_ui` support
+
 ## 2.2.0
 
 * Added `SignaturePad` and `SignatureController` with smooth velocity-based pen strokes, drawing statistics, transparent PNG export and proportional resizing.
