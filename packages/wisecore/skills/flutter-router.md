@@ -37,13 +37,10 @@ lib/router/
 │   ├── guards.dart           # Barrel export
 │   ├── auth_guard.dart       # Authentication guard
 │   └── dashboard_guard.dart  # Dashboard access guard
-├── managers/
-│   ├── managers.dart         # Barrel export
-│   ├── auth_navigation_manager.dart
-│   └── dashboard_navigation_manager.dart
-└── utils/
-    ├── utils.dart            # Barrel export
-    └── adaptive_bottom_sheet_route.dart
+└── managers/
+    ├── managers.dart         # Barrel export
+    ├── auth_navigation_manager.dart
+    └── dashboard_navigation_manager.dart
 ```
 
 ## Router Configuration
@@ -53,10 +50,10 @@ Define routes using `@AutoRouterConfig` annotation.
 ```dart
 import 'package:auto_route/auto_route.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:wisecore/wisecore.dart';
 
 import 'app_router.gr.dart';
 import 'guards/guards.dart';
-import 'utils/utils.dart';
 
 @AutoRouterConfig(replaceInRouteName: '')
 class AppRouter extends RootStackRouter {
@@ -236,46 +233,20 @@ class AppRouterObserver extends AutoRouterObserver {
 
 ### Adaptive Bottom Sheet Route
 
-Platform-specific bottom sheet presentation.
+`AdaptiveBottomSheetRoute` comes from `wisecore`; don't write your own. It opens a Cupertino sheet on iOS and a modal bottom sheet on other platforms.
 
 ```dart
-class AdaptiveBottomSheetRoute<R> extends CustomRoute {
-  AdaptiveBottomSheetRoute({
-    required super.page,
-    super.path,
-    super.guards,
-    super.children,
-    bool Function()? swipeToDismiss,
-    // ... other params
-  }) : super(
-    customRouteBuilder: <T>(
-      BuildContext context,
-      Widget child,
-      AutoRoutePage<T> page,
-    ) {
-      if (Platform.isIOS) {
-        return CupertinoSheetRoute<T>(
-          builder: (_) => MediaQuery.removePadding(
-            removeTop: true,
-            context: context,
-            child: child,
-          ),
-          settings: page,
-        );
-      } else {
-        return ModalBottomSheetRoute<T>(
-          useSafeArea: true,
-          builder: (_) => child,
-          settings: page,
-          isScrollControlled: true,
-          isDismissible: swipeToDismiss?.call() ?? true,
-        );
-      }
-    },
-    barrierDismissible: swipeToDismiss?.call() ?? true,
-  );
-}
+import 'package:wisecore/wisecore.dart';
+
+AdaptiveBottomSheetRoute(
+  path: '/settings',
+  page: SettingsScreenRoute.page,
+  // Optional, defaults to true. Called each time the sheet opens.
+  swipeToDismiss: () => !ref.read(settingsProvider).hasUnsavedChanges,
+),
 ```
+
+`swipeToDismiss` controls dragging the sheet down and, outside iOS, tapping the barrier. Popping the route from code always works.
 
 ## Navigation Patterns
 

@@ -1,6 +1,6 @@
 name: wisecore
 description: A flutter core project used by Wisemen. Comes with a bunch of generally useful extensions and functions.
-version: 3.0.0
+version: 3.1.0
 homepage: https://github.com/wisemen-digital/wisemen-flutter-packages/packages/wisecore
 repository: https://github.com/wisemen-digital/wisemen-flutter-packages/packages/wisecore
 
@@ -34,6 +34,7 @@ dependencies:
   args: ">=2.0.0 <3.0.0"
 
   # Design libraries
+  cupertino_ui: ">=1.1.7 <2.0.0"
   material_ui: ">=1.11.1 <2.0.0"
 
 dev_dependencies:
