@@ -172,12 +172,15 @@ class AuthGuard extends AutoRouteGuard {
       case AuthenticationStatus.unauthenticated:
         router.replace(const LoginScreenRoute());
       case AuthenticationStatus.authenticated:
-        await ref.read(userProvider.notifier).loadUser();
         router.replace(const DashboardRouter());
     }
   }
 }
 ```
+
+The guard only reads the stored token and the authentication status, both of
+which are on the device. It does not load the user: see
+[No Network Calls in Guards](#no-network-calls-in-guards).
 
 ### Feature Guard
 
@@ -201,6 +204,72 @@ class DashboardGuard extends AutoRouteGuard {
   }
 }
 ```
+
+### No Network Calls in Guards
+
+A guard runs before its screen opens, so the user looks at the splash screen (or
+the previous screen) for as long as the guard awaits. With a request in it, that
+is the full timeout of the request on a bad connection.
+
+A guard decides from what is already on the device: the authentication status,
+a stored token, a provider that is already loaded. It never awaits a request and
+never depends on the result of one, so no loading the user, checking a profile
+or fetching permissions.
+
+```dart
+// DON'T — the home screen waits for the profile
+class OnboardingGuard extends AutoRouteGuard {
+  @override
+  Future<void> onNavigation(NavigationResolver resolver, StackRouter router) async {
+    final profile = await ref.read(profileRepositoryProvider).getProfile();
+    if (profile.isOnboardingCompleted) {
+      resolver.next();
+    } else {
+      router.replace(const OnboardingRouter());
+    }
+  }
+}
+```
+
+When the next screen depends on the backend, the flow that already waits for
+the backend navigates. A new user gets the onboarding after the login, so the
+login opens it, while its button still shows that it is loading:
+
+```dart
+// DO — the login decides where it ends
+class AuthNavigationManager implements LoginNavigationManager {
+  @override
+  Future<void> onFinishLogin() async {
+    final isOnboardingNeeded = await ref.read(onboardingRepositoryProvider).isOnboardingNeeded();
+    currentRouter?.replaceAll([
+      if (isOnboardingNeeded) const OnboardingRouter() else const DashboardRouter(),
+    ]);
+  }
+}
+```
+
+A user can also reach the app without that flow, for example by closing the app
+halfway through the onboarding and opening it again. Open the screen they asked
+for, check in the background, and open what is missing on top of it as a popup.
+More steps can be added to that popup later without touching a guard.
+
+```dart
+// DO — the dashboard opens right away, the missing steps open on top of it
+class DashboardNavigationManagerImpl implements DashboardNavigationManager {
+  @override
+  Future<void> openUnfinishedOnboarding() async {
+    if (await ref.read(onboardingRepositoryProvider).isOnboardingNeeded()) {
+      currentRouter?.push(const OnboardingRouter());
+    }
+  }
+}
+
+// Called once from initState of the dashboard screen
+ref.read(DashboardFeature.navigationManager).openUnfinishedOnboarding();
+```
+
+Give the popup route `fullscreenDialog: true`, and wrap it in a
+`PopScope(canPop: false)` when the user may not close it.
 
 ## Route Observer
 
@@ -365,3 +434,4 @@ Widget build(BuildContext context) {
 8. **Group nested routes** — Use child routes for tab-based navigation
 9. **Barrel exports** — Export guards and managers from index files
 10. **Type-safe routes** — Use generated route classes, not strings
+11. **No network calls in guards** — A guard decides from what is on the device; the flow that made the request navigates, and anything still missing opens as a popup on top of the screen
